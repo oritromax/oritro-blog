@@ -15,7 +15,7 @@ featured_image: https://img.sglab.ioritro.com/image/8fe0f0d8-fef4-4da0-9626-3cdc
 
 If you don't wanna read such a long post, TLDR at the bottom.
 
-Laravel introduced Laravel Rust this week. Same conventions, same feel, new syntax. Models, migrations, a container, routes, a queue, all the stuff you already know from Laravel PHP, written in Rust. That part is genuinely nice, and i'm not here to knock it.
+Laravel introduced Laravel Rust this week. Same conventions, same feel, new syntax. Models, migrations, a container, routes, a queue, all the stuff you already know from Laravel PHP, written in Rust. That part is nice, and i'm not here to knock it.
 
 The part i'm here for is the claim that came with it. Their benchmark has Laravel Rust at 1,774 requests per second and Laravel PHP at 97. That's about 18x, and the story people took from it was simple: PHP is the slow part, Rust fixed it.
 
@@ -146,7 +146,7 @@ That's 12x with the language and the app server held constant.
 
 The claim was "Rust outperforms PHP by a lot". What the benchmark shows is that Rust outperforms Laravel's default PHP data path by a lot, which is true and not the same thing.
 
-Symfony beat the premise on its own. Symfony on FrankenPHP matched Laravel Rust at the knee, and Symfony on Swoole passed it by about 600 requests per second. If the language was the bottleneck, a PHP app wouldn't be able to do that. It did, with the same PHP the Laravel numbers came from.
+Symfony beat the premise on its own. Now you might say Swoole is a different server, so it isn't a fair comparison. Fair, which is why the FrankenPHP row exists. Symfony on FrankenPHP matched Laravel Rust at the knee, and Symfony on Swoole passed it by about 600 requests per second. If the language was the bottleneck, a PHP app wouldn't be able to do that. It did, with the same PHP the Laravel numbers came from.
 
 None of this says Rust is bad. Rust stays clean up to its limit, it's lean on memory, and the Laravel Rust framework looks like a serious piece of work. It says PHP is not the dead weight the headline made it look like.
 
@@ -158,9 +158,9 @@ It's the framework. Not the language, and not the server.
 
 Laravel is built around developer happiness, and Eloquent is the clearest example. You write `Chirp::with('author')->paginate(50)` and you get models. Every row becomes an object with magic behind it. Reading `$chirp->author` goes through `__get()`. Reading an attribute goes through `getAttribute()`, which checks for casts and mutators on every access. Hydrating fires events. Serializing it goes back through all of that again. That's a lot of convenience, and every bit of it runs on every row of every request.
 
-It's a fair trade when you have a 500 line controller and a team to onboard, because the abstraction saves you real time. On a read-heavy JSON endpoint where nobody touches a model, it's pure overhead, and you pay for it 50 times a request. At 50 requests per second that was three quarters of a core.
+It's a fair trade when you have a 500 line controller and a team to onboard, because the abstraction saves you real time. On a read-heavy JSON endpoint where nobody touches a model, it's overhead, and you pay for it 50 times a request, on every request. At 50 requests per second that was three quarters of a core.
 
-One honest limit: i showed that skipping the model layer is worth 5.2x, and i showed the shape of the queries. i didn't profile Laravel to split that 5.2x between `__get()`, casts, event dispatch and `toArray()`. A flame graph would tell you that, and i'd like to see one. What the numbers support is "the model layer is the cost". Where inside it is the next question.
+Here's what i didn't do. i showed that skipping the model layer is worth 5.2x, and i showed the shape of the queries, but i didn't profile Laravel to split that 5.2x between `__get()`, casts, event dispatch and `toArray()`. A flame graph would tell you that, and i'd like to see one. What the numbers support is "the model layer is the cost". Where inside it is the next question.
 
 Laravel Rust carries the same shape over. i ran the same MySQL log on the Rust version and it issues the same three statements, a count, the chirps, and the authors with `IN (10, 9, 8, ... 1)`, down to the `laravel_through_key` alias. Rust makes the work much cheaper, which is why it gets from 59 to 959, but it's still doing that work.
 
@@ -174,7 +174,7 @@ The fix doesn't need Symfony either. The join version of the Laravel controller 
 
 ## What i'd do about it
 
-If i were looking at 97 requests per second on this endpoint i'd open a profiler before i opened a new language. A flame graph on that is going to show hydration, casts, relation matching and `toArray()`. That's an afternoon of work.
+If i were looking at 97 requests per second on this endpoint i'd open a profiler before i opened a new language. A flame graph on that is gonna show hydration, casts, relation matching and `toArray()`. That's an afternoon of work.
 
 For a company with years of Laravel code, hundreds of dependencies and a team that knows the stack, a rewrite is the expensive way to find that out. Changing how the hot endpoints read data gets most of the gain, and you keep the language, the packages and the people.
 
