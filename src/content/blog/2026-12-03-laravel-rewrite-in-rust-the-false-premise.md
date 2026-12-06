@@ -15,6 +15,10 @@ featured_image: https://img.sglab.ioritro.com/image/8fe0f0d8-fef4-4da0-9626-3cdc
 
 If you don't wanna read such a long post, TLDR at the bottom.
 
+:::aside{label="Update"}
+Laravel Go has been released since this was published. i ran the same benchmark on it, and the result is in the Laravel Go section near the bottom.
+:::
+
 Laravel introduced Laravel Rust this week. Same conventions, same feel, new syntax. Models, migrations, a container, routes, a queue, all the stuff you already know from Laravel PHP, written in Rust. That part is nice, and i'm not here to knock it.
 
 The part i'm here for is the claim that came with it. Their benchmark has Laravel Rust at 1,774 requests per second and Laravel PHP at 97. That's about 18x, and the story people took from it was simple: PHP is the slow part, Rust fixed it.
@@ -182,14 +186,59 @@ Taylor said this week he's not sure how to do soft deletes in Laravel Rust and t
 
 i'm not telling anyone to leave Laravel. The 18x is real, it measures the data layer, and PHP was never the bottleneck.
 
+## Update: Laravel Go
+
+Laravel released Laravel Go the day after Laravel Rust, so i ran the same benchmark on it. i only ran Go. Everything else in this post is the original run and i didn't touch it.
+
+Laravel Go is a Go framework built on the standard `net/http` package, and it's the `laravel-go` app from Laravel's own benchmark repo, version 0.1.1. Same endpoint, same k6 script (i diffed it against the one i used before, no changes), same container limits, same MySQL 8.4 beside it, same scoring. Like Rust, it doesn't compress responses, so Caddy sits inside the 1 vCPU container to pass the gzip check. i also ran the same MySQL log on it. It issues the same three statements as Rust and Laravel PHP, a count, the chirps, and the authors with `IN (10, 9, 8, ... 1)`. The one difference is that Go sends the authors query as a prepared statement.
+
+A few things to know before the numbers:
+
+- Go ran about three days after the others, on the same host. i didn't rerun Rust, so the Rust and Symfony numbers are the original ones.
+- Each configuration ran once, same as before.
+- My first Go runs failed the gzip check, because Caddy skips compressing small responses by default and the single chirp responses went out uncompressed. i threw those runs away, set Caddy to compress everything, and reran. The numbers below have zero failed checks.
+
+At steady load Go and Rust are level:
+
+| Stack | p50 | p95 | p99 | CPU | RAM |
+|---|---:|---:|---:|---:|---:|
+| Laravel Rust (with Caddy) | 2.61 ms | 4.14 | 5.03 | 5.5% | 74 MiB |
+| Laravel Go (with Caddy) | 2.78 ms | 3.96 | 4.69 | 7.9% | 41 MiB |
+
+The p95 gap is 0.18 ms, which is noise for a single run. Go uses a bit more CPU and a lot less memory.
+
+The ramp is where they separate:
+
+| Stack | Knee (p95 under 100 ms) | p95 at the knee | Best clean window |
+|---|---:|---:|---:|
+| Symfony + Swoole | 1,557 RPS | 44.8 ms | 1,566 |
+| Laravel Rust (with Caddy) | 959 | 5.3 | 976 |
+| Symfony + FrankenPHP | 938 | 72.1 | 1,025 |
+| Laravel Go (with Caddy) | 758 | 68.8 | 802 |
+| Laravel PHP, `toBase()` join, JIT | 392 | 49.9 | 402 |
+| Laravel PHP, Eloquent, JIT | 76 | 18.5 | 80 |
+| Laravel PHP, Eloquent as shipped | 59 | 45.2 | 60 |
+
+![Laravel Go against Laravel Rust, Symfony and Laravel PHP: Go at 758 RPS, about 79 percent of Rust and 12.8 times stock Laravel](https://img.sglab.ioritro.com/image/4a57a018-866a-487e-b3fb-6076578b3427.webp)
+
+Go lands at about 79% of Rust at the knee. That's 12.8x stock Laravel, against 16x for Rust. It's also about 81% of Symfony on FrankenPHP and about half of Symfony on Swoole. The first errors show up at 884 requests per second offered for Go, against 1,034 for Rust. Go's container sits near 100% CPU from about 410 seconds in, so this one is CPU-bound too.
+
+Laravel's announcement says Go gives up only a little top-end speed compared to Rust. On my box the gap is about 21%, which i wouldn't call "barely". i only have one run on one machine, so i'd trust the ordering more than the exact gap.
+
+Go's p95 at the knee is 68.8 ms, against 5.3 ms for Rust, so Go's latency starts climbing earlier. i didn't profile why. My guess is the prepared statement round trips on the authors query, but that's a guess. The Caddy caveat from earlier applies here too. With one vCPU, Caddy's share of the CPU matters, and i didn't measure Go's share, so the gap could shrink without it.
+
+What it means for the argument in this post: Go is another compiled language and it's still behind Symfony on the same PHP the Laravel numbers came from. Symfony on FrankenPHP does 938 and Go does 758. Symfony on Swoole does about twice what Go does. That's the same lesson as with Rust. The data layer decides this endpoint before the language does.
+
 ## TL;DR
 
-Laravel introduced Laravel Rust with 1,774 requests per second against 97 for Laravel PHP, about 18x, and the framing was that PHP is the slow part. i reran it on my own hardware. The 18x reproduces: Rust is 16x stock Laravel. But Symfony, still PHP, on the same app server as Laravel, did 938 against Laravel's 76. Symfony on Swoole did 1,557 and passed Rust. Inside Laravel itself, skipping the Eloquent model layer was worth 5.2x with the same language, server and database. The Rust version runs the same three queries as the PHP one. So the claim is true about Laravel's default data path and not about PHP. Rust isn't bad here. PHP isn't the problem either.
+Laravel introduced Laravel Rust with 1,774 requests per second against 97 for Laravel PHP, about 18x, and the framing was that PHP is the slow part. i reran it on my own hardware. The 18x reproduces: Rust is 16x stock Laravel. But Symfony, still PHP, on the same app server as Laravel, did 938 against Laravel's 76. Symfony on Swoole did 1,557 and passed Rust. Inside Laravel itself, skipping the Eloquent model layer was worth 5.2x with the same language, server and database. The Rust version runs the same three queries as the PHP one. So the claim is true about Laravel's default data path and not about PHP. Rust isn't bad here. PHP isn't the problem either. Update: Laravel Go reached 758 against Rust's 959, about 79% of it, and it is still behind Symfony on FrankenPHP.
 
 ## Sources
 
 - Laravel Rust benchmark post: https://laravel.com/blog/laravel-rust-benchmark
 - Laravel Rust announcement: https://laravel.com/blog/introducing-laravel-for-rust
+- Laravel Go announcement: https://laravel.com/blog/introducing-laravel-for-go
+- Laravel Go benchmark app (laravel-go): https://github.com/laravel/laravel-framework-benchmarking-2026
 - Benchmark repo (Laravel, Symfony, Rust, k6 script): https://github.com/ihxnnxs/laravel-symfony-benchmarking
 - ihxnnxs's write-up: https://x.com/ihxnnxs/status/2127921376707166231
 - Rapira, same app server comparison and the Caddy measurement: https://rapira.rs/blog/laravel-rust-benchmark/
