@@ -146,6 +146,11 @@ const industries = [
   { name: 'AI Model Training', blurb: 'Supervised model training, neural networks, and fine-tuning detection & language models for domain-specific use' },
 ];
 
+const certifications = [
+  { name: 'Certified ScrumMaster®', short: 'CSM', issuer: 'Scrum Alliance', img: '/static/certs/sa-csm-600.png', link: 'https://bcert.me/v1ghhrqma' },
+  { name: 'Certified Scrum Product Owner®', short: 'CSPO', issuer: 'Scrum Alliance', img: '/static/certs/sa-cspo-600.png', link: 'https://bcert.me/v51wv5bi1' },
+];
+
 const stats = [
   { value: '15+', label: 'Years in engineering' },
   { value: '7+', label: 'Years leading teams' },
@@ -271,6 +276,25 @@ const now = [
               </ul>
             )}
           </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Certifications -->
+    <section class="pf-section">
+      <div class="section-head">
+        <h2>Certifications</h2>
+      </div>
+      <div class="certs">
+        {certifications.map((c) => (
+          <a class="cert card-link" href={c.link} target="_blank" rel="noopener noreferrer">
+            <img src={c.img} alt={`${c.short} badge - ${c.issuer}`} width="96" height="96" loading="lazy" />
+            <div>
+              <h3>{c.name}</h3>
+              <p>{c.issuer}</p>
+              <span class="cert-verify">Verify credential ↗</span>
+            </div>
+          </a>
         ))}
       </div>
     </section>
@@ -593,6 +617,28 @@ const now = [
     color: var(--text-body);
   }
 
+  /* certifications */
+  .certs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--sp-4);
+  }
+  .cert {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-5);
+    padding: var(--sp-5);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+  }
+  .cert img { width: 96px; height: 96px; flex: none; }
+  .cert { text-decoration: none; color: inherit; }
+  .cert:hover { border-color: var(--accent); }
+  .cert-verify { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--accent); }
+  .cert h3 { font-size: 17px; }
+  .cert p { margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted); }
+
   /* open source */
   .repos {
     display: grid;
@@ -642,6 +688,10 @@ const now = [
     }
     .role::before { left: -28px; }
     .talk { grid-template-columns: 1fr; gap: var(--sp-2); }
+  }
+
+  @media (max-width: 640px) {
+    .certs { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 480px) {
