@@ -17,6 +17,9 @@ This is my personal blog where I write about software engineering, web developme
 
 ## Blog Posts
 
+### 2027
+- **Software Engineers, Don’t Lose Hope** - January 1, 2027
+
 ### 2026
 - **Adopting the AI World: An Engineering Perspective** - December 16, 2026
 - **Laravel rewrite in Rust: the false premise and why PHP was never the problem** - December 3, 2026
